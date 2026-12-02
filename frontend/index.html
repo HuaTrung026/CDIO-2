@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EduGrade — Hệ thống Quản lý & Chấm bài tập</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+
+<body>
+    <div id="toast-container" class="toast-container"></div>
+
+    <div id="ai-loading-overlay" class="loading-overlay hidden">
+        <div class="loading-card">
+            <div class="spinner"></div>
+            <h3 id="loading-title">Đang xử lý...</h3>
+            <p id="loading-desc">Vui lòng đợi trong giây lát.</p>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         ĐĂNG NHẬP
+         ========================================================= -->
+    <section id="login-screen" class="login-screen">
+        <div class="login-box">
+            <div class="login-header">
+                <div class="brand-mark">E</div>
+                <div>
+                    <h1>EduGrade LMS</h1>
+                    <p>Hệ thống quản lý bài tập & chấm điểm</p>
+                </div>
+            </div>
+
+            <form id="login-form">
+                <div class="field">
+                    <label for="login-username">Tên đăng nhập</label>
+                    <input type="text" id="login-username" placeholder="Nhập mã số hoặc tên tài khoản" autocomplete="username" required>
+                </div>
+
+                <div class="field">
+                    <label for="login-password">Mật khẩu</label>
+                    <input type="password" id="login-password" placeholder="Nhập mật khẩu" autocomplete="current-password" required>
+                </div>
+
+                <div id="login-alert" class="alert-error hidden"></div>
+
+                <button type="submit" class="btn btn-primary btn-full">Đăng nhập</button>
+            </form>
+
+            <details class="demo-accounts">
+                <summary>Tài khoản dùng thử (mật khẩu: 123)</summary>
+                <div class="demo-links">
+                    <button type="button" onclick="quickLogin('sv01','123')">Sinh viên (sv01)</button>
+                    <button type="button" onclick="quickLogin('gv01','123')">Giảng viên (gv01)</button>
+                    <button type="button" onclick="quickLogin('admin','123')">Admin (admin)</button>
+                    <button type="button" onclick="quickLogin('sv_khoa','123')">Tài khoản khóa</button>
+                </div>
+            </details>
+        </div>
+    </section>
+
+    <!-- =========================================================
+         SAKAI MINIMAL APP SHELL (TEAL + WARM STONE)
+         ========================================================= -->
+    <div id="app-shell" class="sakai-shell hidden">
+        <!-- TOPBAR -->
+        <header class="sakai-topbar">
+            <div class="sakai-topbar-left">
+                <button type="button" class="sakai-logo-btn" onclick="selectSite('HOME', 'overview')">
+                    <span class="sakai-logo-mark">E</span>
+                    <span class="sakai-logo-text">EduGrade</span>
+                </button>
+                <nav class="sakai-breadcrumb" id="sakai-breadcrumb" aria-label="Breadcrumb"></nav>
+            </div>
+
+            <div class="sakai-topbar-right">
+                <button type="button" class="top-icon-btn" onclick="toggleSitesDrawer(true)" title="Tất cả lớp học (Sites)">
+                    <i class="fa-solid fa-table-cells"></i>
+                    <span class="top-btn-label">Lớp học</span>
+                </button>
+                <button type="button" class="top-icon-btn" onclick="toggleChatbot()" title="Trợ lý hỏi đáp">
+                    <i class="fa-regular fa-comment-dots"></i>
+                    <span class="top-btn-label">Hỏi đáp</span>
+                </button>
+                <div class="top-user-wrap">
+                    <div class="top-avatar" id="sb-avatar">SV</div>
+                    <div class="top-user-meta">
+                        <strong id="sb-fullname">Người dùng</strong>
+                        <span id="sb-role-tag">Sinh viên</span>
+                    </div>
+                </div>
+                <button type="button" id="btn-logout" class="top-icon-btn" title="Đăng xuất">
+                    <i class="fa-solid fa-right-from-bracket"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- BODY: LEFT SAKAI RAIL + MAIN STAGE -->
+        <div class="sakai-body" id="sakai-body">
+            <aside class="sakai-sidebar" id="sakai-sidebar">
+                <!-- Khối 1: Công cụ của không gian hiện tại -->
+                <div class="sakai-tool-box">
+                    <div class="sakai-tool-head">
+                        <strong id="sakai-site-title">Home</strong>
+                        <button type="button" class="pin-btn hidden" id="sakai-site-pin-btn" onclick="togglePinCurrentSite()" title="Ghim lớp học">
+                            <i class="fa-solid fa-thumbtack"></i>
+                        </button>
+                    </div>
+                    <nav id="sakai-tool-nav" class="sakai-tool-nav"></nav>
+                </div>
+
+                <!-- Khối 2: Lớp học đã ghim -->
+                <div class="sakai-sites-section" id="sakai-pinned-section">
+                    <div class="sakai-section-title">Đã ghim</div>
+                    <div id="sakai-pinned-list" class="sakai-site-list"></div>
+                </div>
+
+                <!-- Khối 3: Lớp học gần đây -->
+                <div class="sakai-sites-section" id="sakai-recent-section">
+                    <div class="sakai-section-title">Gần đây</div>
+                    <div id="sakai-recent-list" class="sakai-site-list"></div>
+                </div>
+
+                <button type="button" class="sakai-all-sites-link" onclick="toggleSitesDrawer(true)">
+                    <i class="fa-solid fa-table-cells"></i> Xem tất cả lớp học
+                </button>
+            </aside>
+
+            <!-- VÙNG NỘI DUNG CHÍNH -->
+            <main class="sakai-main">
+                <!-- =================================================
+                     MÀN 1: TỔNG QUAN (OVERVIEW + CALENDAR)
+                     ================================================= -->
+                <section id="page-overview" class="sakai-page hidden">
+                    <div class="role-strip" id="overview-role-strip"></div>
+
+                    <div class="overview-grid">
+                        <div class="sakai-card">
+                            <div class="sakai-card-head">
+                                <h2 id="overview-left-title">Bài tập sắp đến hạn</h2>
+                                <button type="button" class="btn btn-outline btn-sm" onclick="navigateTool('assignments')">Xem tất cả</button>
+                            </div>
+                            <div class="sakai-card-body">
+                                <div id="overview-upcoming-list" class="compact-list"></div>
+                            </div>
+                        </div>
+
+                        <div class="overview-right-stack">
+                            <div class="sakai-card">
+                                <div class="sakai-card-head">
+                                    <h2>Lịch hạn nộp</h2>
+                                    <div class="cal-nav">
+                                        <button type="button" class="icon-btn" onclick="shiftCalendarMonth(-1)">‹</button>
+                                        <button type="button" class="icon-btn" onclick="resetCalendarToday()">Hôm nay</button>
+                                        <button type="button" class="icon-btn" onclick="shiftCalendarMonth(1)">›</button>
+                                    </div>
+                                </div>
+                                <div class="sakai-card-body">
+                                    <div id="cal-month-label" class="cal-month-label"></div>
+                                    <div class="cal-weekdays">
+                                        <span>CN</span><span>T2</span><span>T3</span><span>T4</span><span>T5</span><span>T6</span><span>T7</span>
+                                    </div>
+                                    <div id="cal-days-grid" class="cal-days-grid"></div>
+                                    <div id="cal-day-hint" class="cal-day-hint muted">Nhấn vào ngày có chấm xanh để lọc bài tập theo ngày đó.</div>
+                                </div>
+                            </div>
+
+                            <div class="sakai-card">
+                                <div class="sakai-card-head">
+                                    <h2>Hoạt động gần đây</h2>
+                                </div>
+                                <div class="sakai-card-body">
+                                    <div id="overview-recent-activity" class="compact-list"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- =================================================
+                     MÀN 2: DANH SÁCH BÀI TẬP DẠNG BẢNG (CHỊU ĐƯỢC 100+ BÀI + LỌC NGÀY)
+                     ================================================= -->
+                <section id="page-assignments" class="sakai-page hidden">
+                    <div class="sakai-card">
+                        <div class="sakai-card-head">
+                            <div>
+                                <h2 id="assign-table-heading">Danh sách Bài tập</h2>
+                                <span id="assign-table-sub" class="muted"></span>
+                            </div>
+                            <button type="button" id="btn-goto-create-bt" class="btn btn-primary btn-sm hidden" onclick="navigateTool('create')">
+                                <i class="fa-solid fa-plus"></i> Giao bài tập mới
+                            </button>
+                        </div>
+
+                        <!-- THANH TÌM KIẾM & LỌC THEO NGÀY / TRẠNG THÁI -->
+                        <div class="filter-bar">
+                            <input type="text" id="filter-bt-search" placeholder="Tìm theo tên bài tập..." oninput="renderAssignmentsTable()">
+                            <select id="filter-bt-status" onchange="renderAssignmentsTable()">
+                                <option value="ALL">Tất cả trạng thái</option>
+                                <option value="UNSUBMITTED">Chưa nộp</option>
+                                <option value="PENDING">Chờ duyệt</option>
+                                <option value="APPROVED">Đã duyệt</option>
+                            </select>
+                            <select id="filter-bt-date-preset" onchange="onDatePresetChange()">
+                                <option value="ALL">Tất cả thời gian</option>
+                                <option value="TODAY">Hạn hôm nay</option>
+                                <option value="NEXT7">Trong 7 ngày tới</option>
+                                <option value="OVERDUE">Đã quá hạn</option>
+                                <option value="EXACT">Chọn ngày cụ thể...</option>
+                            </select>
+                            <input type="date" id="filter-bt-date-exact" class="date-input" title="Lọc theo đúng ngày hạn nộp" onchange="onExactDateChange()">
+                            <button type="button" class="btn btn-outline btn-sm" onclick="clearAssignmentFilters()">Đặt lại</button>
+                        </div>
+
+                        <div class="table-scroll">
+                            <table class="table">
+                                <thead>
+                                    <tr>
+                                        <th>Tên bài tập</th>
+                                        <th>Lớp</th>
+                                        <th>Hạn nộp</th>
+                                        <th>Trạng thái</th>
+                                        <th>Điểm</th>
+                                        <th class="text-right">Thao tác</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="assignments-table-tbody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- =================================================
+                     MÀN 3: CHI TIẾT BÀI TẬP — SINH VIÊN (ĐỀ + NỘP ẢNH/CODE + KẾT QUẢ)
+                     ================================================= -->
+                <section id="page-sv-detail" class="sakai-page hidden">
+                    <div class="detail-topbar">
+                        <button type="button" class="btn btn-outline btn-sm" onclick="navigateTool('assignments')">
+                            ← Quay lại danh sách bài tập
+                        </button>
+                        <div class="segmented-tabs">
+                            <button type="button" id="sv-detail-tab-work" class="seg-btn active" onclick="switchSvDetailTab('work')">Đề bài & Nộp bài</button>
+                            <button type="button" id="sv-detail-tab-result" class="seg-btn" onclick="switchSvDetailTab('result')">Kết quả & Lỗi sai</button>
+                        </div>
+                    </div>
+
+                    <!-- TAB LÀM BÀI -->
+                    <div id="sv-detail-work" class="grid-2">
+                        <div class="sakai-card">
+                            <div class="sakai-card-head">
+                                <h2 id="sv-selected-bt-title">Đề bài</h2>
+                                <span class="tag" id="sv-selected-bt-code">#101</span>
+                            </div>
+                            <div class="sakai-card-body">
+                                <div class="meta-line" id="sv-selected-bt-deadline"></div>
+                                <p id="sv-selected-bt-desc" class="body-text"></p>
+
+                                <div class="section-gap">
+                                    <h3 class="section-label">Tiêu chí chấm điểm</h3>
+                                    <table class="table">
+                                        <thead>
+                                            <tr>
+                                                <th>Tiêu chí</th>
+                                                <th class="text-right">Điểm tối đa</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="sv-bt-criteria-tbody"></tbody>
+                                    </table>
+                                </div>
+
+                                <div id="sv-already-submitted-banner" class="notice-bar hidden">
+                                    <span>Bạn đã nộp bài này. Có thể xem kết quả hoặc nộp lại bản mới.</span>
+                                    <button type="button" class="btn btn-outline btn-sm" onclick="switchSvDetailTab('result')">Xem kết quả</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="sakai-card">
+                            <div class="sakai-card-head">
+                                <h2>Nộp bài làm</h2>
+                                <div class="segmented-tabs">
+                                    <button type="button" id="sv-mode-image" class="seg-btn active" onclick="switchSubmitMode('IMAGE')">Nộp ảnh</button>
+                                    <button type="button" id="sv-mode-code" class="seg-btn" onclick="switchSubmitMode('CODE')">Nộp mã nguồn</button>
+                                </div>
+                            </div>
+                            <div class="sakai-card-body">
+                                <div id="sv-input-image-wrap">
+                                    <div class="upload-area" onclick="document.getElementById('sv-file-input').click()">
+                                        <input type="file" id="sv-file-input" accept="image/*" class="hidden" onchange="onStudentSelectImage(event)">
+                                        <div id="sv-upload-empty" class="upload-empty">
+                                            <i class="fa-regular fa-image"></i>
+                                            <strong>Chọn ảnh bài làm từ máy tính</strong>
+                                            <span>Hỗ trợ PNG, JPG, WEBP</span>
+                                        </div>
+                                        <div id="sv-upload-preview-wrap" class="upload-preview hidden">
+                                            <img id="sv-upload-preview" src="" alt="Xem trước bài nộp">
+                                            <span class="muted">Nhấn vào ảnh để chọn tệp khác</span>
+                                        </div>
+                                    </div>
+                                    <div class="sample-row">
+                                        <span class="muted">Ảnh mẫu:</span>
+                                        <button type="button" class="link-chip" onclick="usePresetSample('python_hello')">Python</button>
+                                        <button type="button" class="link-chip" onclick="usePresetSample('csharp_sql')">C# / SQL</button>
+                                        <button type="button" class="link-chip" onclick="usePresetSample('erd_diagram')">Sơ đồ ERD</button>
+                                    </div>
+                                </div>
+
+                                <div id="sv-input-code-wrap" class="hidden">
+                                    <div class="sample-row" style="margin-top:0; margin-bottom:10px;">
+                                        <select id="sv-code-lang" style="width:auto; padding:5px 10px;">
+                                            <option value="python">Python (.py)</option>
+                                            <option value="sql">SQL (.sql)</option>
+                                            <option value="csharp">C# (.cs)</option>
+                                            <option value="javascript">JavaScript (.js)</option>
+                                            <option value="cpp">C++ (.cpp)</option>
+                                        </select>
+                                        <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('sv-code-file-input').click()">
+                                            Tải tệp từ máy
+                                        </button>
+                                        <input type="file" id="sv-code-file-input" accept=".py,.sql,.cs,.js,.ts,.cpp,.c,.java,.txt" class="hidden" onchange="onStudentSelectCodeFile(event)">
+                                    </div>
+                                    <textarea id="sv-code-editor" rows="9" class="code-editor-input" placeholder="Nhập hoặc dán mã nguồn..."></textarea>
+                                </div>
+
+                                <div class="field" style="margin-top: 14px;">
+                                    <label for="sv-submit-note">Ghi chú</label>
+                                    <textarea id="sv-submit-note" rows="2" placeholder="Ghi chú kèm bài nộp (nếu có)"></textarea>
+                                </div>
+
+                                <button type="button" class="btn btn-primary btn-full" onclick="studentSubmitAssignment()">Nộp bài</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- TAB KẾT QUẢ CỦA BÀI NÀY -->
+                    <div id="sv-detail-result" class="sakai-card hidden">
+                        <div class="sakai-card-head">
+                            <div>
+                                <h2 id="sv-res-title">Kết quả chấm bài</h2>
+                                <div id="sv-res-meta" class="muted"></div>
+                            </div>
+                            <span id="sv-res-status-badge" class="tag">Trạng thái</span>
+                        </div>
+                        <div class="sakai-card-body">
+                            <div id="sv-no-submission-msg" class="muted hidden">Bạn chưa nộp bài tập này.</div>
+                            <div id="sv-result-content">
+                                <div class="metric-row">
+                                    <div class="metric-cell">
+                                        <span class="metric-label">Điểm AI gợi ý</span>
+                                        <strong id="sv-res-score-ai">-- / 10</strong>
+                                        <small id="sv-res-provider" class="muted"></small>
+                                    </div>
+                                    <div class="metric-cell">
+                                        <span class="metric-label">Điểm chính thức</span>
+                                        <strong id="sv-res-score-final">-- / 10</strong>
+                                        <small id="sv-res-approver-note" class="muted"></small>
+                                    </div>
+                                </div>
+
+                                <div class="viewer-box" id="sv-image-inspector">
+                                    <div class="viewer-toolbar">
+                                        <span>Ảnh bài làm</span>
+                                        <div class="viewer-controls">
+                                            <button type="button" class="icon-btn" onclick="adjustZoom('sv', -0.15)">−</button>
+                                            <span id="sv-zoom-label" class="zoom-txt">100%</span>
+                                            <button type="button" class="icon-btn" onclick="adjustZoom('sv', 0.15)">+</button>
+                                            <button type="button" class="icon-btn" onclick="resetZoom('sv')">100%</button>
+                                            <button type="button" class="icon-btn active" id="sv-toggle-box-btn" onclick="toggleBoxes('sv')">Khung lỗi</button>
+                                        </div>
+                                    </div>
+                                    <div class="viewer-canvas">
+                                        <div class="image-stage" id="sv-image-stage">
+                                            <img id="sv-result-img" src="" alt="Bài làm đã nộp">
+                                            <div class="marker-overlay" id="sv-marker-overlay"></div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="code-viewer-box hidden" id="sv-code-inspector">
+                                    <div class="viewer-toolbar">
+                                        <span id="sv-code-meta">Mã nguồn bài nộp</span>
+                                        <div class="viewer-controls">
+                                            <button type="button" class="icon-btn" onclick="adjustCodeFont('sv', -1)" title="Giảm cỡ chữ">A−</button>
+                                            <button type="button" class="icon-btn" onclick="adjustCodeFont('sv', 1)" title="Tăng cỡ chữ">A+</button>
+                                            <button type="button" class="icon-btn" onclick="copySuggestedCode('sv')">Sao chép bản sửa</button>
+                                            <button type="button" class="icon-btn active" id="sv-diff-btn" onclick="toggleCodeDiff('sv')">So sánh bản sửa (Diff)</button>
+                                        </div>
+                                    </div>
+                                    <div id="sv-code-single" class="code-lines hidden"></div>
+                                    <div id="sv-code-diff" class="diff-grid">
+                                        <div class="diff-col">
+                                            <div class="diff-col-head">Bài làm sinh viên</div>
+                                            <div id="sv-code-orig" class="code-lines"></div>
+                                        </div>
+                                        <div class="diff-col">
+                                            <div class="diff-col-head">Đề xuất sửa từ AI</div>
+                                            <div id="sv-code-fixed" class="code-lines"></div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="grid-2 section-gap">
+                                    <div>
+                                        <h3 class="section-label">Lỗi phát hiện</h3>
+                                        <div id="sv-error-cards" class="error-list"></div>
+                                    </div>
+                                    <div>
+                                        <h3 class="section-label">Điểm theo tiêu chí</h3>
+                                        <table class="table">
+                                            <thead>
+                                                <tr><th>Tiêu chí</th><th>Tối đa</th><th>AI</th><th>GV</th></tr>
+                                            </thead>
+                                            <tbody id="sv-rubric-table"></tbody>
+                                        </table>
+                                    </div>
+                                </div>
+
+                                <div class="grid-2 section-gap">
+                                    <div class="note-card">
+                                        <h3 class="section-label">Nhận xét tự động</h3>
+                                        <div id="sv-ai-feedback-text" class="note-body"></div>
+                                    </div>
+                                    <div class="note-card">
+                                        <h3 class="section-label">Nhận xét của giảng viên</h3>
+                                        <div id="sv-gv-feedback-text" class="note-body"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- =================================================
+                     MÀN 4: CHẤM BÀI (GIẢNG VIÊN)
+                     ================================================= -->
+                <section id="page-grading" class="sakai-page hidden">
+                    <div class="split-layout">
+                        <div class="sakai-card list-panel">
+                            <div class="sakai-card-head">
+                                <h2>Bài nộp</h2>
+                                <span class="tag" id="gv-sub-count">0</span>
+                            </div>
+                            <div class="sakai-card-body">
+                                <div class="list-filters">
+                                    <input type="text" id="gv-sub-search" placeholder="Tìm tên hoặc mã SV..." oninput="renderGvSubmissionList()">
+                                    <select id="gv-filter-assignment" onchange="renderGvSubmissionList()">
+                                        <option value="ALL">Tất cả bài tập</option>
+                                    </select>
+                                    <select id="gv-filter-status" onchange="renderGvSubmissionList()">
+                                        <option value="ALL">Tất cả trạng thái</option>
+                                        <option value="PENDING">Chờ duyệt</option>
+                                        <option value="APPROVED">Đã duyệt</option>
+                                    </select>
+                                </div>
+                                <div id="gv-submission-items" class="sub-list tall-list"></div>
+                            </div>
+                        </div>
+
+                        <div class="sakai-card">
+                            <div class="sakai-card-head">
+                                <div>
+                                    <h2 id="gv-active-title">Chọn bài nộp để chấm</h2>
+                                    <div id="gv-active-meta" class="muted"></div>
+                                </div>
+                                <div class="head-actions">
+                                    <span id="gv-storage-badge" class="tag">Trạng thái</span>
+                                    <button type="button" class="btn btn-outline btn-sm" onclick="gvRescanWithAI()">Quét lại AI</button>
+                                </div>
+                            </div>
+                            <div class="sakai-card-body">
+                                <div class="viewer-box" id="gv-image-inspector">
+                                    <div class="viewer-toolbar">
+                                        <span>Nhấn lên ảnh để đánh dấu thêm lỗi</span>
+                                        <div class="viewer-controls">
+                                            <button type="button" class="icon-btn" onclick="adjustZoom('gv', -0.15)">−</button>
+                                            <span id="gv-zoom-label" class="zoom-txt">100%</span>
+                                            <button type="button" class="icon-btn" onclick="adjustZoom('gv', 0.15)">+</button>
+                                            <button type="button" class="icon-btn" onclick="resetZoom('gv')">100%</button>
+                                            <button type="button" class="icon-btn active" id="gv-toggle-box-btn" onclick="toggleBoxes('gv')">Khung lỗi</button>
+                                        </div>
+                                    </div>
+                                    <div class="viewer-canvas">
+                                        <div class="image-stage clickable" id="gv-image-stage" onclick="gvPinErrorOnImage(event)">
+                                            <img id="gv-result-img" src="" alt="Bài làm sinh viên">
+                                            <div class="marker-overlay" id="gv-marker-overlay"></div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="code-viewer-box hidden" id="gv-code-inspector">
+                                    <div class="viewer-toolbar">
+                                        <span id="gv-code-meta">Nhấn vào dòng code để ghim lỗi / nhận xét</span>
+                                        <div class="viewer-controls">
+                                            <button type="button" class="icon-btn" onclick="adjustCodeFont('gv', -1)" title="Giảm cỡ chữ">A−</button>
+                                            <button type="button" class="icon-btn" onclick="adjustCodeFont('gv', 1)" title="Tăng cỡ chữ">A+</button>
+                                            <button type="button" class="icon-btn" onclick="copySuggestedCode('gv')">Sao chép bản sửa</button>
+                                            <button type="button" class="icon-btn active" id="gv-diff-btn" onclick="toggleCodeDiff('gv')">So sánh bản sửa (Diff)</button>
+                                        </div>
+                                    </div>
+                                    <div id="gv-code-single" class="code-lines hidden"></div>
+                                    <div id="gv-code-diff" class="diff-grid">
+                                        <div class="diff-col">
+                                            <div class="diff-col-head">Bài làm sinh viên</div>
+                                            <div id="gv-code-orig" class="code-lines"></div>
+                                        </div>
+                                        <div class="diff-col">
+                                            <div class="diff-col-head">Đề xuất sửa từ AI</div>
+                                            <div id="gv-code-fixed" class="code-lines"></div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="grid-2 section-gap">
+                                    <div>
+                                        <h3 class="section-label">Chấm theo tiêu chí</h3>
+                                        <table class="table">
+                                            <thead>
+                                                <tr><th>Tiêu chí</th><th>Tối đa</th><th>AI</th><th>Điểm GV</th></tr>
+                                            </thead>
+                                            <tbody id="gv-rubric-tbody"></tbody>
+                                        </table>
+                                    </div>
+                                    <div>
+                                        <h3 class="section-label">Các lỗi đã đánh dấu</h3>
+                                        <div id="gv-error-cards" class="error-list"></div>
+                                    </div>
+                                </div>
+
+                                <div class="grid-2 section-gap">
+                                    <div class="field">
+                                        <label for="gv-ai-comment">Nhận xét tự động</label>
+                                        <textarea id="gv-ai-comment" rows="3"></textarea>
+                                    </div>
+                                    <div class="field">
+                                        <label for="gv-teacher-comment">Nhận xét của giảng viên</label>
+                                        <textarea id="gv-teacher-comment" rows="3" placeholder="Nhập nhận xét gửi sinh viên..."></textarea>
+                                    </div>
+                                </div>
+
+                                <div class="approval-bar">
+                                    <div class="approval-left">
+                                        <span class="muted">AI gợi ý: <strong id="gv-ai-total-lbl" style="color:var(--text);">0.0 / 10</strong></span>
+                                        <div class="final-score-wrap">
+                                            <label for="gv-final-score-input">Điểm duyệt:</label>
+                                            <input type="number" id="gv-final-score-input" step="0.25" min="0" max="10">
+                                            <span>/ 10</span>
+                                        </div>
+                                    </div>
+                                    <div class="approval-right">
+                                        <button type="button" class="btn btn-outline" onclick="gvKeepAiScore()">Dùng điểm AI</button>
+                                        <button type="button" class="btn btn-primary" onclick="gvApproveAndSave()">Lưu & Công bố</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- =================================================
+                     MÀN 5: BẢNG ĐIỂM (GRADEBOOK)
+                     ================================================= -->
+                <section id="page-gradebook" class="sakai-page hidden">
+                    <div class="sakai-card">
+                        <div class="sakai-card-head">
+                            <h2>Bảng điểm (Gradebook)</h2>
+                            <div class="head-actions" id="gradebook-gv-actions">
+                                <button type="button" class="btn btn-primary btn-sm" onclick="exportScoresCsv()">Xuất Excel (.csv)</button>
+                                <button type="button" class="btn btn-outline btn-sm" onclick="resetDemoDatabase()">Khôi phục dữ liệu mẫu</button>
+                            </div>
+                        </div>
+                        <div class="table-scroll">
+                            <table class="table">
+                                <thead>
+                                    <tr>
+                                        <th>Mã</th>
+                                        <th>Bài nộp</th>
+                                        <th>Sinh viên</th>
+                                        <th>Bài tập</th>
+                                        <th>Điểm AI</th>
+                                        <th>Điểm chính thức</th>
+                                        <th>Trạng thái</th>
+                                        <th class="text-right">Thao tác</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="gradebook-tbody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- =================================================
+                     MÀN 6: THỐNG KÊ (GIẢNG VIÊN)
+                     ================================================= -->
+                <section id="page-analytics" class="sakai-page hidden">
+                    <div class="stats-grid">
+                        <div class="stat-card"><span>Tổng bài nộp</span><strong id="an-total-sub">0</strong></div>
+                        <div class="stat-card"><span>Tỷ lệ đã duyệt</span><strong id="an-approval-rate">0%</strong></div>
+                        <div class="stat-card"><span>Điểm trung bình lớp</span><strong id="an-avg-score">0.0</strong></div>
+                        <div class="stat-card"><span>Tổng lỗi phát hiện</span><strong id="an-total-errors">0</strong></div>
+                    </div>
+
+                    <div class="grid-2 section-gap">
+                        <div class="sakai-card">
+                            <div class="sakai-card-head">
+                                <h2>Phân bố điểm số</h2>
+                                <span id="an-type-summary" class="muted"></span>
+                            </div>
+                            <div class="sakai-card-body">
+                                <div id="an-score-chart" class="bar-chart"></div>
+                            </div>
+                        </div>
+                        <div class="sakai-card">
+                            <div class="sakai-card-head"><h2>Lỗi sinh viên hay mắc nhất</h2></div>
+                            <div class="sakai-card-body">
+                                <div id="an-top-errors" class="bar-chart"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="sakai-card section-gap">
+                        <div class="sakai-card-head">
+                            <h2>Thống kê theo bài tập</h2>
+                            <button type="button" class="btn btn-primary btn-sm" onclick="exportScoresCsv()">Xuất Excel (.csv)</button>
+                        </div>
+                        <div class="table-scroll">
+                            <table class="table">
+                                <thead>
+                                    <tr><th>Bài tập</th><th>Hạn nộp</th><th>Đã nộp</th><th>Đã duyệt</th><th>Điểm TB</th></tr>
+                                </thead>
+                                <tbody id="an-per-assignment-tbody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- =================================================
+                     MÀN 7: GIAO BÀI MỚI (GIẢNG VIÊN)
+                     ================================================= -->
+                <section id="page-create" class="sakai-page hidden">
+                    <div class="sakai-card">
+                        <div class="sakai-card-head"><h2>Tạo bài tập mới</h2></div>
+                        <div class="sakai-card-body">
+                            <div class="ai-gen-box">
+                                <h3 class="section-label">Soạn đề nhanh</h3>
+                                <div class="ai-gen-grid">
+                                    <div>
+                                        <label class="muted" for="ai-gen-topic">Chủ đề</label>
+                                        <input type="text" id="ai-gen-topic" placeholder="Nhập chủ đề bài tập">
+                                    </div>
+                                    <div>
+                                        <label class="muted" for="ai-gen-lang">Ngôn ngữ</label>
+                                        <select id="ai-gen-lang">
+                                            <option value="Python">Python</option>
+                                            <option value="SQL">SQL</option>
+                                            <option value="C#">C#</option>
+                                            <option value="JavaScript">JavaScript</option>
+                                            <option value="C++">C++</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="muted" for="ai-gen-diff">Mức độ</label>
+                                        <select id="ai-gen-diff">
+                                            <option value="Cơ bản">Cơ bản</option>
+                                            <option value="Trung bình" selected>Trung bình</option>
+                                            <option value="Nâng cao">Nâng cao</option>
+                                        </select>
+                                    </div>
+                                    <button type="button" class="btn btn-primary" onclick="gvGenerateAssignmentWithAI()">Tạo đề</button>
+                                </div>
+                                <div style="margin-top:8px;">
+                                    <textarea id="ai-gen-material" rows="2" placeholder="Nội dung bài giảng hoặc yêu cầu bổ sung"></textarea>
+                                </div>
+                            </div>
+
+                            <form onsubmit="gvCreateAssignment(event)" class="grid-2">
+                                <div>
+                                    <div class="field">
+                                        <label for="new-bt-title">Tiêu đề bài tập</label>
+                                        <input type="text" id="new-bt-title" placeholder="Nhập tiêu đề" required>
+                                    </div>
+                                    <div class="field">
+                                        <label for="new-bt-class">Lớp học</label>
+                                        <select id="new-bt-class"></select>
+                                    </div>
+                                    <div class="field">
+                                        <label for="new-bt-deadline">Hạn nộp</label>
+                                        <input type="datetime-local" id="new-bt-deadline" required>
+                                    </div>
+                                    <div class="field">
+                                        <label for="new-bt-desc">Nội dung đề bài</label>
+                                        <textarea id="new-bt-desc" rows="3" placeholder="Nhập nội dung đề bài" required></textarea>
+                                    </div>
+                                    <div class="field">
+                                        <label for="new-bt-answer">Đáp án tham khảo</label>
+                                        <textarea id="new-bt-answer" rows="4" class="code-editor-input" placeholder="Nhập đáp án mẫu"></textarea>
+                                    </div>
+                                </div>
+                                <div>
+                                    <h3 class="section-label" style="margin-bottom:10px;">Thang điểm tiêu chí (tổng 10đ)</h3>
+                                    <div class="rubric-form">
+                                        <div class="rubric-row">
+                                            <input type="text" id="r-name-1" value="Đúng cú pháp & không có lỗi biên dịch" required>
+                                            <input type="number" id="r-max-1" value="4" step="0.5" min="0.5" max="10" required>
+                                        </div>
+                                        <div class="rubric-row">
+                                            <input type="text" id="r-name-2" value="Đúng thuật toán / cấu trúc dữ liệu" required>
+                                            <input type="number" id="r-max-2" value="4" step="0.5" min="0.5" max="10" required>
+                                        </div>
+                                        <div class="rubric-row">
+                                            <input type="text" id="r-name-3" value="Trình bày rõ ràng, dễ đọc" required>
+                                            <input type="number" id="r-max-3" value="2" step="0.5" min="0.5" max="10" required>
+                                        </div>
+                                    </div>
+                                    <button type="submit" class="btn btn-primary btn-full" style="margin-top: 16px;">Phát hành bài tập</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- =================================================
+                     MÀN 8: QUẢN TRỊ VIÊN (ADMIN)
+                     ================================================= -->
+                <section id="page-admin" class="sakai-page hidden">
+                    <div class="stats-grid">
+                        <div class="stat-card"><span>Tài khoản</span><strong id="adm-stat-users">0</strong></div>
+                        <div class="stat-card"><span>Bài tập</span><strong id="adm-stat-bt">0</strong></div>
+                        <div class="stat-card"><span>Bài nộp</span><strong id="adm-stat-sub">0</strong></div>
+                        <div class="stat-card"><span>Đã duyệt</span><strong id="adm-stat-approved">0</strong></div>
+                    </div>
+
+                    <div class="grid-2 section-gap">
+                        <div class="sakai-card">
+                            <div class="sakai-card-head"><h2>Danh sách tài khoản</h2></div>
+                            <div class="sakai-card-body">
+                                <div class="table-scroll">
+                                    <table class="table">
+                                        <thead>
+                                            <tr><th>ID</th><th>Tài khoản</th><th>Họ tên</th><th>Vai trò</th><th>Trạng thái</th><th></th></tr>
+                                        </thead>
+                                        <tbody id="admin-user-tbody"></tbody>
+                                    </table>
+                                </div>
+                                <form onsubmit="adminCreateAccount(event)" class="inline-form">
+                                    <input type="text" id="adm-user" placeholder="Tên đăng nhập" required>
+                                    <input type="text" id="adm-name" placeholder="Họ và tên" required>
+                                    <select id="adm-role">
+                                        <option value="SINH_VIEN">Sinh viên</option>
+                                        <option value="GIANG_VIEN">Giảng viên</option>
+                                        <option value="ADMIN">Admin</option>
+                                    </select>
+                                    <button type="submit" class="btn btn-primary btn-sm">Thêm</button>
+                                </form>
+                            </div>
+                        </div>
+
+                        <div class="sakai-card">
+                            <div class="sakai-card-head"><h2>Phiên đăng nhập gần đây</h2></div>
+                            <div class="sakai-card-body">
+                                <div id="admin-session-list" class="session-list"></div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </main>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         DRAWER: VIEW ALL SITES (GIỐNG SAKAI ẢNH 2)
+         ========================================================= -->
+    <div id="sites-drawer-backdrop" class="drawer-backdrop hidden" onclick="toggleSitesDrawer(false)"></div>
+    <aside id="sites-drawer" class="sites-drawer hidden">
+        <div class="drawer-head">
+            <strong>Tất cả lớp học (Sites)</strong>
+            <button type="button" class="top-icon-btn" onclick="toggleSitesDrawer(false)"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="drawer-body">
+            <div class="field">
+                <input type="text" id="drawer-site-filter" placeholder="Lọc theo tên lớp hoặc môn học..." oninput="renderSitesDrawer()">
+            </div>
+            <div id="drawer-sites-groups"></div>
+        </div>
+    </aside>
+
+    <!-- =========================================================
+         CHATBOT DRAWER (MỞ TỪ TOPBAR, KHÔNG CHE MÀN HÌNH)
+         ========================================================= -->
+    <div id="chatbot-panel" class="chatbot-panel floating-drawer hidden">
+        <div class="cb-head">
+            <div>
+                <strong>Hỗ trợ học tập</strong>
+                <span id="cb-role-label" class="muted"></span>
+            </div>
+            <div class="cb-head-actions">
+                <button type="button" title="Xóa lịch sử" onclick="clearChatHistory()"><i class="fa-regular fa-trash-can"></i></button>
+                <button type="button" title="Đóng" onclick="toggleChatbot()"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+        </div>
+        <div id="cb-messages" class="cb-messages"></div>
+        <div id="cb-chips" class="cb-chips"></div>
+        <form class="cb-form" onsubmit="submitChatMessage(event)">
+            <input type="text" id="cb-input" placeholder="Nhập câu hỏi..." autocomplete="off">
+            <button type="submit" class="btn btn-primary btn-sm">Gửi</button>
+        </form>
+    </div>
+
+    <script src="/js/api.js"></script>
+    <script src="/js/app.js"></script>
+</body>
+
+</html>
